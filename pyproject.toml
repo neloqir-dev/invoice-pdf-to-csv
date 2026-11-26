@@ -1,0 +1,14 @@
+[project]
+name = "invoice-pdf-to-csv"
+version = "1.0.0"
+description = "請求書・伝票PDFから品名・数量・金額を読み取り、検算して会計用CSVにする"
+requires-python = ">=3.12"
+dependencies = ["pdfplumber>=0.11"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+samples = ["reportlab>=4"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

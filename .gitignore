@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+trial/
+
+# 本物の請求書を誤って公開しないための設定。
+# inbox(入力)と output(変換結果)の中身は、初期状態ではGitに含めません。
+inbox/*
+!inbox/.gitkeep
+output/

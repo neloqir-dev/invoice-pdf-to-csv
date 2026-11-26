@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>請求書・伝票PDFのデータ化</title>
+  <meta name="description" content="請求書PDFから品名・数量・金額を読み取り、検算した結果を確認できる画面です。">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <h1>請求書・伝票PDFのデータ化</h1>
+      <p class="updated" id="updated">読み込み中…</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="banner" id="sample-banner" hidden>
+      表示中の請求書は<strong>架空のサンプル</strong>です。会社名・住所・番号・金額は実在のものではありません。
+    </p>
+    <p class="banner" id="no-data" hidden>
+      まだ読み取った請求書がありません。
+    </p>
+    <p class="banner banner-warn" id="load-error" hidden>
+      データを読み込めませんでした。時間をおいて再読み込みしてください。
+    </p>
+
+    <section class="tiles" aria-label="読み取り結果のまとめ">
+      <div class="tile"><span class="tile-label">読み取った請求書</span><span class="tile-value" id="tile-total">–</span></div>
+      <div class="tile"><span class="tile-label">問題なし</span><span class="tile-value" id="tile-ok">–</span></div>
+      <div class="tile"><span class="tile-label">要確認</span><span class="tile-value" id="tile-check">–</span></div>
+      <div class="tile"><span class="tile-label">明細の行数</span><span class="tile-value" id="tile-items">–</span></div>
+    </section>
+
+    <section class="controls" aria-label="表示の切り替えと保存">
+      <div class="chips" role="group" aria-label="請求書のしぼり込み">
+        <button type="button" class="chip" data-filter="all" aria-pressed="true">すべて</button>
+        <button type="button" class="chip" data-filter="check" aria-pressed="false">要確認だけ</button>
+      </div>
+      <div class="controls-right">
+        <a class="button" href="data/items.csv" download="invoice-items.csv">明細をCSVで保存</a>
+        <a class="button" href="data/invoices.csv" download="invoice-list.csv">一覧をCSVで保存</a>
+      </div>
+    </section>
+
+    <section id="cards" class="cards" aria-live="polite"></section>
+    <p class="empty" id="empty" hidden>当てはまる請求書はありません。</p>
+
+    <p class="legend" id="legend">
+      「要確認」は、読み取れなかった項目や、計算が合わない箇所がある請求書です。内容は各請求書の「確認事項」に表示されます。
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>読み取りは、PDFに含まれる文字情報をもとに行っています。取り込みの前に、要確認の請求書は元のPDFと見比べてください。</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

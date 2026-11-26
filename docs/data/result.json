@@ -1,0 +1,150 @@
+{
+  "mode": "sample",
+  "processed_at": "2026-11-27 03:57",
+  "invoices": [
+    {
+      "file": "invoice_a_standard.pdf",
+      "vendor": "株式会社サンプル商事",
+      "number": "INV-2026-1105",
+      "date": "2026-11-05",
+      "due_date": "2026-11-30",
+      "registration": "T9999999999991",
+      "items": [
+        {
+          "name": "梱包用ダンボール 100サイズ",
+          "quantity": 200,
+          "unit": "",
+          "unit_price": 120,
+          "amount": 24000,
+          "tax_rate": 10
+        },
+        {
+          "name": "緩衝材ロール 30m",
+          "quantity": 15,
+          "unit": "",
+          "unit_price": 1800,
+          "amount": 27000,
+          "tax_rate": 10
+        },
+        {
+          "name": "OPPテープ 48mm×100m",
+          "quantity": 50,
+          "unit": "",
+          "unit_price": 260,
+          "amount": 13000,
+          "tax_rate": 10
+        },
+        {
+          "name": "宅配ビニール袋 A4",
+          "quantity": 1000,
+          "unit": "",
+          "unit_price": 12,
+          "amount": 12000,
+          "tax_rate": 10
+        }
+      ],
+      "subtotal": 76000,
+      "tax": 7600,
+      "total": 83600,
+      "issues": [],
+      "status": "OK"
+    },
+    {
+      "file": "invoice_b_mixed_tax.pdf",
+      "vendor": "有限会社テスト食品",
+      "number": "20261110-03",
+      "date": "2026-11-10",
+      "due_date": "2026-12-10",
+      "registration": "T9999999999992",
+      "items": [
+        {
+          "name": "有機コーヒー豆 1kg",
+          "quantity": 24,
+          "unit": "袋",
+          "unit_price": 2100,
+          "amount": 50400,
+          "tax_rate": 8
+        },
+        {
+          "name": "ドリップバッグ 50個入",
+          "quantity": 30,
+          "unit": "箱",
+          "unit_price": 1480,
+          "amount": 44400,
+          "tax_rate": 8
+        },
+        {
+          "name": "ギフト用化粧箱",
+          "quantity": 60,
+          "unit": "個",
+          "unit_price": 180,
+          "amount": 10800,
+          "tax_rate": 10
+        },
+        {
+          "name": "配送料",
+          "quantity": 1,
+          "unit": "式",
+          "unit_price": 1500,
+          "amount": 1500,
+          "tax_rate": 10
+        }
+      ],
+      "subtotal": 107100,
+      "tax": 8814,
+      "total": 115914,
+      "issues": [],
+      "status": "OK"
+    },
+    {
+      "file": "invoice_c_delivery_slip.pdf",
+      "vendor": "合同会社デモ物流",
+      "number": "D-00428",
+      "date": "2026-11-18",
+      "due_date": "",
+      "registration": "",
+      "items": [
+        {
+          "name": "倉庫保管料 11月分",
+          "quantity": 1,
+          "unit": "",
+          "unit_price": 45000,
+          "amount": 45000,
+          "tax_rate": 10
+        },
+        {
+          "name": "ピッキング作業料",
+          "quantity": 320,
+          "unit": "",
+          "unit_price": 85,
+          "amount": 27200,
+          "tax_rate": 10
+        },
+        {
+          "name": "出荷梱包作業料",
+          "quantity": 320,
+          "unit": "",
+          "unit_price": 60,
+          "amount": 19200,
+          "tax_rate": 10
+        },
+        {
+          "name": "資材費",
+          "quantity": 1,
+          "unit": "",
+          "unit_price": 6400,
+          "amount": 6400,
+          "tax_rate": 10
+        }
+      ],
+      "subtotal": 97800,
+      "tax": 9780,
+      "total": 108580,
+      "issues": [
+        "登録番号(T+13桁)が見つかりません",
+        "小計+消費税(107,580円)と合計(108,580円)が合いません(差額 +1,000円)"
+      ],
+      "status": "要確認"
+    }
+  ]
+}

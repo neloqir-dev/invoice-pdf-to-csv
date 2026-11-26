@@ -1,0 +1,57 @@
+name: 請求書PDFの変換
+
+# inbox フォルダにPDFを置いて送信(プッシュ)すると、自動で変換します。
+# 本物の請求書を扱うときは、必ず「非公開」のリポジトリで使ってください。
+on:
+  push:
+    branches: [main]
+    paths:
+      - "inbox/**.pdf"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: convert
+  cancel-in-progress: false
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 変換するPDFがあるか確認する
+        id: ready
+        run: |
+          if ls inbox/*.pdf inbox/*.PDF >/dev/null 2>&1; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::inbox フォルダにPDFがないため、変換を行いません"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-python@v5
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          python-version: "3.12"
+
+      - name: 読み取ってCSVにする
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          PYTHONPATH: src
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          pip install -r requirements.txt
+          python -m invoice_reader.main --input inbox --output output --notify
+
+      - name: 変換結果を保存する
+        if: steps.ready.outputs.ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: 変換結果
+          path: output/
+          retention-days: 7
