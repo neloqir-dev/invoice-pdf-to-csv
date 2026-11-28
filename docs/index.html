@@ -6,10 +6,14 @@
   <title>請求書・伝票PDFのデータ化</title>
   <meta name="description" content="請求書PDFから品名・数量・金額を読み取り、検算した結果を確認できる画面です。">
   <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
-  <header class="site-header">
+  <header class="desk-head">
     <div class="wrap">
       <h1>請求書・伝票PDFのデータ化</h1>
       <p class="updated" id="updated">読み込み中…</p>
@@ -26,6 +30,25 @@
     <p class="banner banner-warn" id="load-error" hidden>
       データを読み込めませんでした。時間をおいて再読み込みしてください。
     </p>
+
+    <section class="scanner" id="scanner" aria-labelledby="scanner-title" hidden>
+      <div class="scanner-head">
+        <h2 id="scanner-title">請求書を読み取ってみる</h2>
+        <div class="scanner-tabs" id="scanner-tabs" role="group" aria-label="読み取る請求書の切り替え"></div>
+      </div>
+      <div class="scanner-body">
+        <div class="sheet" id="sheet">
+          <img id="sheet-image" alt="">
+          <div class="beam" id="beam" aria-hidden="true"></div>
+        </div>
+        <div class="readout" aria-live="polite">
+          <dl class="readout-fields" id="readout-fields"></dl>
+          <ul class="readout-checks" id="readout-checks"></ul>
+          <div class="stamp" id="stamp" hidden></div>
+        </div>
+      </div>
+      <p class="scanner-note">読み取りの流れを再現したデモです。表示している内容は、実際にこのPDFを読み取った結果です。</p>
+    </section>
 
     <section class="tiles" aria-label="読み取り結果のまとめ">
       <div class="tile"><span class="tile-label">読み取った請求書</span><span class="tile-value" id="tile-total">–</span></div>
@@ -60,5 +83,6 @@
   </footer>
 
   <script src="app.js"></script>
+  <script src="demo.js"></script>
 </body>
 </html>

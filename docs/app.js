@@ -152,10 +152,10 @@
   }
 
   function bindControls() {
-    document.querySelectorAll(".chip").forEach(function (chip) {
+    document.querySelectorAll(".chip[data-filter]").forEach(function (chip) {
       chip.addEventListener("click", function () {
         state.filter = chip.dataset.filter;
-        document.querySelectorAll(".chip").forEach(function (other) {
+        document.querySelectorAll(".chip[data-filter]").forEach(function (other) {
           other.setAttribute("aria-pressed", String(other === chip));
         });
         render();
@@ -181,6 +181,7 @@
     renderSummary(result);
     bindControls();
     render();
+    document.dispatchEvent(new CustomEvent("app:ready", { detail: result }));
   }).catch(function (error) {
     console.error(error);
     document.getElementById("updated").textContent = "";
