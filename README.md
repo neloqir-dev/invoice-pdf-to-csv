@@ -167,8 +167,8 @@ pytest
 
 「自社に届く請求書のレイアウトに合わせたい」「スキャンした紙の請求書も読み取りたい」「弥生・freee・マネーフォワードの取り込み形式で出力したい」といったご相談を承ります。
 
-- 連絡先: `(ここに連絡先を記載)`
-- クラウドソーシングのプロフィール: `(ここにURLを記載)`
+- 連絡先: [info@neloqir.com](mailto:info@neloqir.com)
+- ほかの作品: [https://neloqir-dev.github.io/](https://neloqir-dev.github.io/)
 
 ## ライセンス
 
