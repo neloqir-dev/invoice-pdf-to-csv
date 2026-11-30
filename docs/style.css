@@ -112,7 +112,7 @@ h3 { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
 .row-total { text-align: right; font-weight: 700; white-space: nowrap; }
 .row.is-unsupported .row-vendor, .row.is-unsupported .row-total { color: var(--muted); }
 .row-note { white-space: nowrap; }
-.fixed { margin-left: 0.4rem; padding: 0 0.3rem; border: 1px solid var(--seal-blue); color: var(--seal-blue); font-size: 0.6875rem; }
+.fixed { margin-left: 0.4rem; padding: 0 0.3rem; border: 1px solid var(--seal-blue); color: var(--seal-blue); font-size: 0.75rem; }
 
 /* 判定は、判子の形。言葉でも読める */
 .status {
@@ -354,9 +354,9 @@ h3 { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
   .item-qty { grid-area: qty; }
   .item-price { grid-area: price; }
   .item-rate { grid-area: rate; }
-  .item-qty::before { content: "数量"; flex: none; margin-right: 0.2rem; font-size: 0.6875rem; color: var(--muted); }
+  .item-qty::before { content: "数量"; flex: none; margin-right: 0.2rem; font-size: 0.75rem; color: var(--muted); }
   .item-price { display: flex; align-items: center; }
-  .item-price::before { content: "単価"; flex: none; margin-right: 0.2rem; font-size: 0.6875rem; color: var(--muted); }
+  .item-price::before { content: "単価"; flex: none; margin-right: 0.2rem; font-size: 0.75rem; color: var(--muted); }
   .checks li { grid-template-columns: 1.5rem minmax(0, 1fr); }
   .check-detail { grid-column: 2; white-space: normal; }
   .export-actions > * { flex: 1 1 100%; }
@@ -365,4 +365,10 @@ h3 { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .stamp.is-in, .mark { animation: none; }
+}
+
+/* スマートフォンでは、押す部品・入力欄の高さを44px以上にそろえる */
+@media (max-width: 48rem) {
+  button, select, a.button,
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]) { min-height: 2.75rem; }
 }
