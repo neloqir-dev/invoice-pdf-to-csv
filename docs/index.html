@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>請求書・伝票PDFのデータ化</title>
-  <meta name="description" content="請求書PDFから品名・数量・金額を読み取り、検算した結果を確認できる画面です。">
-  <link rel="icon" href="data:,">
+  <meta name="description" content="請求書PDFから取引先・日付・明細・合計を読み取り、検算した結果を確認して、CSVで保存できる画面です。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='5' y='3' width='22' height='26' fill='%23fff' stroke='%231f2d3a' stroke-width='2'/%3E%3Ccircle cx='21' cy='22' r='5' fill='none' stroke='%23c8321f' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="theme.css">
 </head>
 <body>
   <header class="desk-head">
     <div class="wrap">
       <h1>請求書・伝票PDFのデータ化</h1>
-      <p class="updated" id="updated">読み込み中…</p>
+      <p class="lead">PDFの請求書から、取引先・日付・明細・合計を読み取り、計算が合っているかを確かめて、CSVにします。</p>
+      <p class="scope">対象は、文字として読めるPDFです。紙をスキャンしただけの画像のPDFは対象外で、その場合は理由を表示します。</p>
     </div>
   </header>
 
@@ -24,65 +24,121 @@
     <p class="banner" id="sample-banner" hidden>
       表示中の請求書は<strong>架空のサンプル</strong>です。会社名・住所・番号・金額は実在のものではありません。
     </p>
-    <p class="banner" id="no-data" hidden>
-      まだ読み取った請求書がありません。
-    </p>
-    <p class="banner banner-warn" id="load-error" hidden>
-      データを読み込めませんでした。時間をおいて再読み込みしてください。
-    </p>
+    <p class="banner" id="no-data" hidden>まだ読み取った請求書がありません。</p>
+    <p class="banner banner-warn" id="load-error" hidden>データを読み込めませんでした。時間をおいて再読み込みしてください。</p>
 
-    <section class="scanner" id="scanner" aria-labelledby="scanner-title" hidden>
-      <div class="scanner-head">
-        <h2 id="scanner-title">請求書を読み取ってみる</h2>
-        <div class="scanner-tabs" id="scanner-tabs" role="group" aria-label="読み取る請求書の切り替え"></div>
-      </div>
-      <div class="scanner-body">
-        <div class="sheet" id="sheet">
-          <img id="sheet-image" alt="">
-          <div class="beam" id="beam" aria-hidden="true"></div>
+    <div id="workspace" hidden>
+      <section class="tray" aria-labelledby="tray-title">
+        <div class="tray-head">
+          <h2 id="tray-title">受け取った書類</h2>
+          <p class="updated" id="updated"></p>
         </div>
-        <div class="readout" aria-live="polite">
-          <dl class="readout-fields" id="readout-fields"></dl>
-          <ul class="readout-checks" id="readout-checks"></ul>
-          <div class="stamp" id="stamp" hidden></div>
+        <p class="tray-note">見本では、サンプルのPDFを読み取った結果を表示しています。実際の運用では、決めたフォルダにPDFを置くと、まとめて読み取ります。</p>
+
+        <div class="toolbar">
+          <div class="search">
+            <label class="sr-only" for="search">取引先・請求書番号・ファイル名でさがす</label>
+            <input id="search" type="search" placeholder="取引先・請求書番号・ファイル名でさがす" autocomplete="off">
+          </div>
+          <div class="chips" role="group" aria-label="判定でしぼる">
+            <button type="button" class="chip" data-filter="all" aria-pressed="true">すべて<span class="chip-count" id="count-all"></span></button>
+            <button type="button" class="chip" data-filter="ok" aria-pressed="false">問題なし<span class="chip-count" id="count-ok"></span></button>
+            <button type="button" class="chip" data-filter="check" aria-pressed="false">要確認<span class="chip-count" id="count-check"></span></button>
+            <button type="button" class="chip" data-filter="unsupported" aria-pressed="false">対象外<span class="chip-count" id="count-unsupported"></span></button>
+          </div>
         </div>
-      </div>
-      <p class="scanner-note">読み取りの流れを再現したデモです。表示している内容は、実際にこのPDFを読み取った結果です。</p>
-    </section>
 
-    <section class="tiles" aria-label="読み取り結果のまとめ">
-      <div class="tile"><span class="tile-label">読み取った請求書</span><span class="tile-value" id="tile-total">–</span></div>
-      <div class="tile"><span class="tile-label">問題なし</span><span class="tile-value" id="tile-ok">–</span></div>
-      <div class="tile"><span class="tile-label">要確認</span><span class="tile-value" id="tile-check">–</span></div>
-      <div class="tile"><span class="tile-label">明細の行数</span><span class="tile-value" id="tile-items">–</span></div>
-    </section>
+        <div class="list-head" aria-hidden="true">
+          <span>判定</span><span>取引先</span><span>請求書番号</span><span>請求日</span><span>合計</span><span>確認事項</span>
+        </div>
+        <ul class="rows" id="rows"></ul>
+        <p class="empty" id="empty" hidden>当てはまる書類はありません。さがす言葉か、しぼり込みを変えてください。</p>
+        <p class="tray-total" id="tray-total"></p>
+      </section>
 
-    <section class="controls" aria-label="表示の切り替えと保存">
-      <div class="chips" role="group" aria-label="請求書のしぼり込み">
-        <button type="button" class="chip" data-filter="all" aria-pressed="true">すべて</button>
-        <button type="button" class="chip" data-filter="check" aria-pressed="false">要確認だけ</button>
-      </div>
-      <div class="controls-right">
-        <a class="button" href="data/items.csv" download="invoice-items.csv">明細をCSVで保存</a>
-        <a class="button" href="data/invoices.csv" download="invoice-list.csv">一覧をCSVで保存</a>
-      </div>
-    </section>
+      <section class="detail" id="detail" aria-labelledby="detail-title" hidden tabindex="-1">
+        <header class="detail-head">
+          <div>
+            <h2 id="detail-title"></h2>
+            <p class="detail-file" id="detail-file"></p>
+          </div>
+          <div class="stamp" id="stamp" aria-hidden="true"></div>
+        </header>
 
-    <section id="cards" class="cards" aria-live="polite"></section>
-    <p class="empty" id="empty" hidden>当てはまる請求書はありません。</p>
+        <ol class="stages" id="stages" aria-label="読み取りの進み具合"></ol>
 
-    <p class="legend" id="legend">
-      「要確認」は、読み取れなかった項目や、計算が合わない箇所がある請求書です。内容は各請求書の「確認事項」に表示されます。
-    </p>
+        <div class="pair">
+          <figure class="original">
+            <div class="paper" id="paper">
+              <img id="paper-image" alt="">
+              <div class="marks" id="marks" aria-hidden="true"></div>
+            </div>
+            <figcaption>
+              <span id="paper-hint">右の項目に触れると、読み取った場所に枠が出ます。</span>
+              <a id="paper-link" target="_blank" rel="noopener">元のPDFを開く</a>
+            </figcaption>
+          </figure>
+
+          <div class="read" id="read">
+            <div class="unsupported" id="unsupported" hidden>
+              <h3>この書類は、読み取りの対象外です</h3>
+              <dl>
+                <div><dt>理由</dt><dd id="unsupported-reason"></dd></div>
+                <div><dt>次にできること</dt><dd>発行元から、文字として読めるPDF(会計ソフトなどから直接出力したもの)をもらうか、文字認識(OCR)にかけてから読み取ります。この仕組みには、文字認識の機能は入っていません。</dd></div>
+              </dl>
+            </div>
+
+            <div id="readable">
+              <h3>読み取った内容</h3>
+              <p class="read-note">値は書きかえられます。直すと、その場で検算をやり直します。</p>
+              <div class="fields" id="fields"></div>
+
+              <h3>明細</h3>
+              <div class="items" id="items"></div>
+
+              <h3>検算</h3>
+              <ul class="checks" id="checks"></ul>
+
+              <div class="issues" id="issues-box">
+                <h3>確認事項</h3>
+                <ul id="issues"></ul>
+              </div>
+
+              <p class="edited" id="edited" hidden>
+                <span>読み取った内容から、値を直してあります。</span>
+                <button type="button" class="button-plain" id="reset">読み取った内容に戻す</button>
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="export" aria-labelledby="export-title">
+        <h2 id="export-title">CSVで保存する</h2>
+        <p class="export-note">会計ソフトに取りこみやすいよう、明細1行につき1行にしています。画面で直した値は、そのまま反映されます。対象外の書類は入りません。</p>
+        <div class="export-actions">
+          <button type="button" class="button" id="save-items">明細をCSVで保存</button>
+          <a class="button-plain" href="data/invoices.csv" download="invoice-list.csv">読み取ったままの一覧をCSVで保存</a>
+        </div>
+        <div class="table-wrap">
+          <table class="preview" aria-describedby="preview-note">
+            <thead id="preview-head"></thead>
+            <tbody id="preview-body"></tbody>
+          </table>
+        </div>
+        <p class="export-note" id="preview-note"></p>
+      </section>
+    </div>
   </main>
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>読み取りは、PDFに含まれる文字情報をもとに行っています。取り込みの前に、要確認の請求書は元のPDFと見比べてください。</p>
+      <p>読み取りは、PDFに含まれる文字の情報をもとに行っています。取りこむ前に、要確認の書類は元のPDFと見比べてください。</p>
     </div>
   </footer>
 
+  <noscript><p class="banner">この画面は、JavaScriptを有効にすると表示されます。</p></noscript>
+  <script src="logic.js"></script>
   <script src="app.js"></script>
-  <script src="demo.js"></script>
 </body>
 </html>

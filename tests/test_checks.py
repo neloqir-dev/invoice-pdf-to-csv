@@ -70,3 +70,16 @@ def test_tax_included_invoice_without_tax_line():
     assert check(invoice(items=items, subtotal=None, tax=None, total=1200)) == [
         "明細の合計(1,100円)と合計(1,200円)が合いません"
     ]
+
+
+def test_duplicates_without_a_number_are_found_by_vendor_date_and_total():
+    from invoice_reader.checks import find_duplicates
+    from invoice_reader.parser import Invoice
+
+    first = Invoice(file="a.pdf", vendor="A社", date="2026-01-01", total=1000)
+    again = Invoice(file="b.pdf", vendor="A社", date="2026-01-01", total=1000)
+    other = Invoice(file="c.pdf", vendor="A社", date="2026-01-01", total=2000)
+    no_vendor = Invoice(file="d.pdf", date="2026-01-01", total=1000)
+    find_duplicates([first, again, other, no_vendor])
+    assert first.issues == [] and other.issues == [] and no_vendor.issues == []
+    assert again.issues == ["同じ請求書がすでにあります(a.pdf と、取引先・請求日・合計が同じ)"]

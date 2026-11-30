@@ -20,10 +20,15 @@ def build_message(invoices: list[Invoice]) -> str | None:
     """通知文を作る。処理したPDFがなければ None(通知しない)。"""
     if not invoices:
         return None
-    needs_check = [i for i in invoices if i.issues]
-    lines = [f"【請求書のデータ化】{len(invoices)}件を変換しました(要確認 {len(needs_check)}件)"]
+    unsupported = [i for i in invoices if i.unreadable]
+    needs_check = [i for i in invoices if i.issues and not i.unreadable]
+    head = f"【請求書のデータ化】{len(invoices)}件を処理しました(要確認 {len(needs_check)}件"
+    lines = [head + (f"、対象外 {len(unsupported)}件)" if unsupported else ")")]
     for invoice in needs_check:
         lines.append(f"⚠ {invoice.file}({invoice.vendor or '取引先不明'})")
+        lines.extend(f"・{issue}" for issue in invoice.issues)
+    for invoice in unsupported:
+        lines.append(f"✕ {invoice.file}(読み取りの対象外)")
         lines.extend(f"・{issue}" for issue in invoice.issues)
     return "\n".join(lines)
 

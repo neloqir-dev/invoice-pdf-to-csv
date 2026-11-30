@@ -16,10 +16,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import notify
-from .checks import check
+from .checks import check, find_duplicates
+from .locate import locate
 from .output import status_of, write_all
 from .parser import Invoice, parse_invoice
-from .pdf import NoTextError, extract_text, save_preview
+from .pdf import NoTextError, extract_lines, extract_text, save_preview
 
 log = logging.getLogger("invoice_reader")
 JST = ZoneInfo("Asia/Tokyo")
@@ -42,8 +43,12 @@ def read_one(path: Path) -> Invoice:
     try:
         invoice = parse_invoice(extract_text(path), path.name)
         invoice.issues = check(invoice)
+        try:
+            invoice.boxes = locate(invoice, extract_lines(path))
+        except Exception:  # noqa: BLE001 - 位置が分からなくても、読み取りの結果は残す
+            log.warning("読み取った位置を調べられませんでした: %s", path.name)
     except NoTextError as error:
-        invoice = Invoice(file=path.name, issues=[str(error)])
+        invoice = Invoice(file=path.name, issues=[str(error)], unreadable="no_text")
     except Exception as error:  # noqa: BLE001 - 1枚の失敗で全体を止めない
         log.exception("読み取りに失敗しました: %s", path.name)
         invoice = Invoice(file=path.name, issues=[f"PDFを開けませんでした({type(error).__name__})"])
@@ -52,17 +57,16 @@ def read_one(path: Path) -> Invoice:
 
 def read_folder(folder: str | Path) -> list[Invoice]:
     paths = sorted(p for p in Path(folder).iterdir() if p.suffix.lower() == ".pdf")
-    invoices = []
-    for path in paths:
-        invoice = read_one(path)
+    invoices = [read_one(path) for path in paths]
+    find_duplicates(invoices)
+    for invoice in invoices:
         log.info(
             "%s: %s(明細 %s行%s)",
-            path.name,
+            invoice.file,
             status_of(invoice),
             len(invoice.items),
             "、" + " / ".join(invoice.issues) if invoice.issues else "",
         )
-        invoices.append(invoice)
     return invoices
 
 
@@ -85,8 +89,12 @@ def run(args: argparse.Namespace) -> int:
             except Exception:  # noqa: BLE001 - 画像が作れなくても変換結果は残す
                 log.warning("プレビュー画像を作れませんでした: %s", invoice.file)
 
-    needs_check = sum(1 for i in invoices if i.issues)
-    log.info("完了: %s件を変換(OK %s件 / 要確認 %s件)", len(invoices), len(invoices) - needs_check, needs_check)
+    unsupported = sum(1 for i in invoices if i.unreadable)
+    needs_check = sum(1 for i in invoices if i.issues and not i.unreadable)
+    log.info(
+        "完了: %s件を処理(OK %s件 / 要確認 %s件 / 対象外 %s件)",
+        len(invoices), len(invoices) - needs_check - unsupported, needs_check, unsupported,
+    )
 
     message = notify.build_message(invoices)
     if message and args.notify:

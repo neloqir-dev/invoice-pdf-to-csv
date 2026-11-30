@@ -20,12 +20,48 @@ def invoices():
     return {i.file: i for i in read_folder(SAMPLES)}
 
 
-def test_three_samples_are_read(invoices):
+def test_five_samples_are_read(invoices):
     assert sorted(invoices) == [
         "invoice_a_standard.pdf",
         "invoice_b_mixed_tax.pdf",
         "invoice_c_delivery_slip.pdf",
+        "invoice_d_scanned.pdf",
+        "invoice_e_sent_twice.pdf",
     ]
+
+
+def test_scanned_pdf_is_marked_as_out_of_scope(invoices):
+    from invoice_reader.output import status_of
+
+    invoice = invoices["invoice_d_scanned.pdf"]
+    assert invoice.unreadable == "no_text"
+    assert status_of(invoice) == "対象外"
+    assert invoice.items == [] and invoice.boxes == {}
+    assert "文字情報のないPDF" in invoice.issues[0]
+
+
+def test_same_invoice_sent_twice_is_flagged_on_the_later_one(invoices):
+    from invoice_reader.output import status_of
+
+    assert invoices["invoice_a_standard.pdf"].issues == []
+    later = invoices["invoice_e_sent_twice.pdf"]
+    assert later.issues == ["同じ請求書がすでにあります(invoice_a_standard.pdf と、取引先・請求書番号が同じ)"]
+    assert status_of(later) == "要確認"
+
+
+def test_each_field_knows_where_it_was_read_from(invoices):
+    boxes = invoices["invoice_a_standard.pdf"].boxes
+    assert set(boxes) == {"vendor", "number", "date", "due_date", "registration", "subtotal", "tax", "total", "items"}
+    assert len(boxes["items"]) == 4 and all(boxes["items"])
+    for box in [boxes[k] for k in boxes if k != "items"] + boxes["items"]:
+        x, y, w, h = box
+        assert 0 <= x < 1 and 0 <= y < 1 and 0 < w <= 1 and 0 < h < 0.1
+        assert x + w <= 1.0001 and y + h <= 1.0001
+    # 明細は上から順に並び、合計は明細より下にある
+    tops = [box[1] for box in boxes["items"]]
+    assert tops == sorted(tops) and boxes["total"][1] > tops[-1]
+    # 読み取れなかった項目(サンプルCの登録番号)には、位置を付けない
+    assert "registration" not in invoices["invoice_c_delivery_slip.pdf"].boxes
 
 
 def test_standard_invoice(invoices):
@@ -78,18 +114,19 @@ def test_csv_and_json_outputs(invoices, tmp_path):
     with open(tmp_path / "items.csv", encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
     assert list(rows[0]) == ITEM_FIELDS
-    assert len(rows) == 12
+    assert len(rows) == 16  # 対象外の1枚には明細がない
     assert rows[0]["金額"] == "24000" and rows[0]["税率"] == "10%" and rows[0]["判定"] == "OK"
     assert {r["判定"] for r in rows if r["ファイル名"] == "invoice_c_delivery_slip.pdf"} == {"要確認"}
 
     with open(tmp_path / "invoices.csv", encoding="utf-8-sig", newline="") as f:
         summary = list(csv.DictReader(f))
-    assert [r["判定"] for r in summary] == ["OK", "OK", "要確認"]
+    assert [r["判定"] for r in summary] == ["OK", "OK", "要確認", "対象外", "要確認"]
     assert "差額 +1,000円" in summary[2]["確認事項"]
 
     result = json.loads((tmp_path / "result.json").read_text(encoding="utf-8"))
     assert result["mode"] == "sample"
-    assert [i["status"] for i in result["invoices"]] == ["OK", "OK", "要確認"]
+    assert [i["status"] for i in result["invoices"]] == ["OK", "OK", "要確認", "対象外", "要確認"]
+    assert result["invoices"][0]["boxes"]["total"] and result["invoices"][3]["unreadable"] == "no_text"
 
 
 def test_published_demo_data_matches_the_current_reader(invoices):
@@ -145,9 +182,11 @@ def test_missing_input_folder_fails(tmp_path):
 def test_notification_message_lists_only_invoices_to_check(invoices):
     message = build_message(list(invoices.values()))
     lines = message.splitlines()
-    assert lines[0] == "【請求書のデータ化】3件を変換しました(要確認 1件)"
+    assert lines[0] == "【請求書のデータ化】5件を処理しました(要確認 2件、対象外 1件)"
     assert lines[1] == "⚠ invoice_c_delivery_slip.pdf(合同会社デモ物流)"
-    assert len(lines) == 4
+    assert lines[4] == "⚠ invoice_e_sent_twice.pdf(株式会社サンプル商事)"
+    assert lines[6:] == ["✕ invoice_d_scanned.pdf(読み取りの対象外)", "・文字情報のないPDFです(紙をスキャンした画像の可能性があります)"]
+    assert build_message([i for i in invoices.values() if not i.issues]).splitlines() == ["【請求書のデータ化】2件を処理しました(要確認 0件)"]
     assert build_message([]) is None
 
 

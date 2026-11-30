@@ -58,6 +58,10 @@ class Invoice:
     tax: int | None = None
     total: int | None = None
     issues: list[str] = field(default_factory=list)
+    # 各項目を、元の書類のどこから読み取ったか(1ページ目の中の位置。画面で枠を重ねるのに使う)
+    boxes: dict = field(default_factory=dict)
+    # 読み取りの対象外だった理由(文字情報のないPDFなど)。対象内なら空
+    unreadable: str = ""
 
 
 def normalize(text: str) -> list[str]:

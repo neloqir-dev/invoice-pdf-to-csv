@@ -20,9 +20,12 @@ INVOICE_FIELDS = [
 ]
 STATUS_OK = "OK"
 STATUS_CHECK = "要確認"
+STATUS_UNSUPPORTED = "対象外"
 
 
 def status_of(invoice: Invoice) -> str:
+    if invoice.unreadable:
+        return STATUS_UNSUPPORTED
     return STATUS_CHECK if invoice.issues else STATUS_OK
 
 

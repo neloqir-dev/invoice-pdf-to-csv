@@ -79,9 +79,9 @@ def totals(c, y, lines, label_x, value_x):
     return y
 
 
-def invoice_a():
+def invoice_a(name: str = "invoice_a_standard.pdf"):
     """よくある形:罫線つきの表、税率は10%のみ。"""
-    c = new_page("invoice_a_standard.pdf", "請求書(サンプルA)")
+    c = new_page(name, "請求書(サンプルA)")
     text(c, WIDTH / 2, HEIGHT - 25 * mm, "請 求 書", 20, "center")
     text(c, RIGHT, HEIGHT - 38 * mm, "請求書番号: INV-2026-1105", 10, "right")
     text(c, RIGHT, HEIGHT - 44 * mm, "請求日: 2026年11月5日", 10, "right")
@@ -192,12 +192,34 @@ def invoice_c():
     c.save()
 
 
+def invoice_d():
+    """紙をスキャンしただけのPDF:中身は1枚の画像で、文字の情報がない(読み取りの対象外)。"""
+    import tempfile
+
+    import pdfplumber
+
+    with tempfile.TemporaryDirectory() as tmp:
+        image = Path(tmp) / "scan.png"
+        with pdfplumber.open(OUT / "invoice_b_mixed_tax.pdf") as pdf:
+            pdf.pages[0].to_image(resolution=110, antialias=True).save(str(image))
+        c = canvas.Canvas(str(OUT / "invoice_d_scanned.pdf"), pagesize=A4)
+        c.setTitle("スキャンした請求書(サンプルD)")
+        # 少し傾けて、紙を機械に通したときのずれを再現する
+        c.translate(WIDTH / 2, HEIGHT / 2)
+        c.rotate(1.2)
+        c.drawImage(str(image), -WIDTH / 2 + 3 * mm, -HEIGHT / 2 - 2 * mm, width=WIDTH, height=HEIGHT)
+        c.save()
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     invoice_a()
     invoice_b()
     invoice_c()
-    print("サンプルPDFを3件作成しました:", OUT)
+    invoice_d()
+    # 同じ請求書がもう一度届いた、という例(重複の検査を見せるため)
+    invoice_a("invoice_e_sent_twice.pdf")
+    print("サンプルPDFを5件作成しました:", OUT)
 
 
 if __name__ == "__main__":

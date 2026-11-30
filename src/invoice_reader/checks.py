@@ -9,6 +9,29 @@ def yen(value: float | int) -> str:
     return f"{int(value):,}円"
 
 
+def find_duplicates(invoices: list[Invoice]) -> None:
+    """同じ請求書が2回届いていないかを調べ、あとから来た方に確認事項を足す。
+
+    「取引先と請求書番号が同じ」か、番号が読めないときは「取引先・請求日・合計が同じ」ものを重複とみなす。
+    """
+    seen: dict[tuple, str] = {}
+    for invoice in invoices:
+        if not invoice.vendor:
+            continue
+        if invoice.number:
+            key = ("number", invoice.vendor, invoice.number)
+        elif invoice.date and invoice.total is not None:
+            key = ("total", invoice.vendor, invoice.date, invoice.total)
+        else:
+            continue
+        if key in seen:
+            invoice.issues.append(f"同じ請求書がすでにあります({seen[key]} と、取引先・請求書番号が同じ)"
+                                  if key[0] == "number" else
+                                  f"同じ請求書がすでにあります({seen[key]} と、取引先・請求日・合計が同じ)")
+        else:
+            seen[key] = invoice.file
+
+
 def check(invoice: Invoice) -> list[str]:
     issues: list[str] = []
 
