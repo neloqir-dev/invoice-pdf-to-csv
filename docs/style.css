@@ -30,6 +30,10 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+/* 文の最後の行に1〜2字だけ落ちないようにする(対応していないブラウザでは、ふつうの折り返しになる) */
+p, li, dd, figcaption { word-break: auto-phrase; text-wrap: pretty; }
+.row { word-break: normal; overflow-wrap: anywhere; }  /* 一覧の行では、長い取引先名を金額に重ねず折り返す */
+h1, h2, h3 { word-break: auto-phrase; text-wrap: balance; }
 ul, ol { list-style: none; }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--seal-blue); outline-offset: 2px; }
@@ -187,7 +191,7 @@ h3 { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
 .paper.is-focusing .mark { opacity: 0.25; }
 .paper.is-focusing .mark.is-on { opacity: 1; border-width: 2.5px; border-color: var(--hanko); background: rgba(255, 242, 122, 0.45); }
 .original figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
-.original a { color: var(--seal-blue); }
+.original a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--seal-blue); }
 
 .read h3:first-child { margin-top: 0; }
 .read-note { font-size: 0.8125rem; color: var(--muted); }

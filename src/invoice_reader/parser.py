@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from datetime import date
 
 COMPANY_WORDS = ("株式会社", "有限会社", "合同会社", "合資会社", "合名会社")
 # 宛先(請求書を受け取る側)に付く言葉。「お客様」のような、宛先ではない言い方は除く
@@ -27,18 +28,25 @@ UNIT_PRICE_HEADERS = ("単価",)
 AMOUNT_HEADERS = ("金額", "価格")
 TAX_RATE_HEADERS = ("税率",)
 
-REDUCED_RATE_MARKS = ("※", "＊", "*", "(軽)")
+# 軽減税率の印。「*」は「M6*20」のように品名の一部のこともあるので、先頭か末尾にあるときだけ印とみなす
+_REDUCED_MARK = re.compile(r"※|\(軽\)|^\*+|\*+$")
+_RATE_WORDS = r"(?:軽減|標準|軽|税率|対象|[()※*])*"
 
 _NUMBER = r"-?\d[\d,]*(?:\.\d+)?"
 _DATE_PATTERNS = [
-    re.compile(r"(?P<y>\d{4})\s*年\s*(?P<m>\d{1,2})\s*月\s*(?P<d>\d{1,2})\s*日"),
-    re.compile(r"(?P<y>\d{4})[/\-.](?P<m>\d{1,2})[/\-.](?P<d>\d{1,2})"),
+    re.compile(r"(?<!\d)(?P<y>\d{4})\s*年\s*(?P<m>\d{1,2})\s*月\s*(?P<d>\d{1,2})\s*日"),
+    re.compile(r"(?<![\dA-Za-z\-])(?P<y>\d{4})[/\-.](?P<m>\d{1,2})[/\-.](?P<d>\d{1,2})(?!\d)"),
     re.compile(r"令和\s*(?P<era>元|\d{1,2})\s*年\s*(?P<m>\d{1,2})\s*月\s*(?P<d>\d{1,2})\s*日"),
 ]
-_NUMBER_LABEL = re.compile(
-    r"(?:請求書番号|請求番号|伝票番号|請求書No\.?|請求No\.?|No\.?)\s*[:：]?\s*([A-Za-z0-9][A-Za-z0-9\-_]*)",
-    re.IGNORECASE,
-)
+_NUMBER_VALUE = r"\s*[:：]?\s*(?P<number>[A-Za-z0-9][A-Za-z0-9\-_]*)"
+_NO = r"No(?:\.|(?![A-Za-z]))"
+# 上にあるものほど確か。ただの「No.」は、行の先頭か宛先のすぐ後ろにあるときだけ請求書番号とみなす
+# (「お客様No.」「口座No.」「注文No.」などを読みまちがえないため)
+_NUMBER_LABELS = [
+    re.compile(rf"(?:請求書?番号|請\s*求\s*書?\s*{_NO})" + _NUMBER_VALUE, re.IGNORECASE),
+    re.compile(rf"(?:伝票番号|(?:伝票|納品書)\s*{_NO})" + _NUMBER_VALUE, re.IGNORECASE),
+    re.compile(rf"^(?:.*(?:御中|(?<!客)様|殿) )?{_NO}" + _NUMBER_VALUE, re.IGNORECASE),
+]
 _REGISTRATION = re.compile(r"T\d{13}(?!\d)")
 
 
@@ -50,6 +58,8 @@ class Item:
     unit_price: float | None = None
     amount: int | None = None
     tax_rate: int | None = None  # 8 または 10(%)
+    # 書類にあった列(quantity / unit_price)。列があるのに値が空なら「要確認」にする
+    columns: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -78,26 +88,80 @@ def normalize(text: str) -> list[str]:
 
 
 def to_number(token: str) -> float | None:
-    token = token.replace(",", "").replace("¥", "").replace("円", "").strip()
+    token = token.replace(",", "").replace("¥", "").replace("円", "").replace("@", "").strip()
     if not re.fullmatch(r"-?\d+(?:\.\d+)?", token):
         return None
     value = float(token)
     return int(value) if value.is_integer() else value
 
 
-def find_date(line: str) -> str:
+def find_dates(line: str) -> list[tuple[int, int, str]]:
+    """行の中の日付を、左から順に (始まり, 終わり, YYYY-MM-DD) で返す。2月31日のような無い日付は、空の文字にする。"""
+    found = []
     for pattern in _DATE_PATTERNS:
-        match = pattern.search(line)
-        if not match:
-            continue
-        parts = match.groupdict()
-        if "era" in parts and parts["era"] is not None:
-            year = 2018 + (1 if parts["era"] == "元" else int(parts["era"]))
-        else:
-            year = int(parts["y"])
-        month, day = int(parts["m"]), int(parts["d"])
-        if 1 <= month <= 12 and 1 <= day <= 31:
-            return f"{year:04d}-{month:02d}-{day:02d}"
+        for match in pattern.finditer(line):
+            parts = match.groupdict()
+            if parts.get("era"):
+                year = 2018 + (1 if parts["era"] == "元" else int(parts["era"]))
+            else:
+                year = int(parts["y"])
+            if not 1900 <= year <= 2100:
+                continue  # 電話番号など
+            try:
+                value = date(year, int(parts["m"]), int(parts["d"])).isoformat()
+            except ValueError:
+                value = ""
+            found.append((match.start(), match.end(), value))
+    return sorted(found)
+
+
+def find_date(line: str) -> str:
+    return next((value for _, _, value in find_dates(line) if value), "")
+
+
+_DUE_LABEL = re.compile(r"支払期限|支払期日|支払日")
+_DATE_LABELS = [re.compile(r"請求日|請求年月日"), re.compile(r"発行日|発行年月日|日付"), re.compile(r"納品日")]
+
+
+def find_invoice_dates(lines: list[str]) -> tuple[str, str]:
+    """(請求日, 支払期限) を返す。1行に日付が並ぶときは、それぞれの日付のすぐ左にある見出しで見分ける。"""
+    due: list[str] = []
+    labelled: list[list[str]] = [[] for _ in _DATE_LABELS]
+    plain: set[str] = set()  # 見出しのない日付
+    header = find_header(lines)
+    for number, line in enumerate(lines):
+        previous = 0
+        for start, end, value in find_dates(line):
+            label = line[previous:start].strip()
+            previous = end
+            kinds = [index for index, pattern in enumerate(_DATE_LABELS) if pattern.search(label)]
+            if _DUE_LABEL.search(label):
+                if not kinds:
+                    due.append(value)
+            elif kinds:
+                labelled[kinds[0]].append(value)
+            elif (
+                (header is None or number < header[0])
+                and not re.search(r"支払|期限|期日", line)
+                and not re.search(r"[日期限間分:~〜\-]$", label)  # 「締め日」「対象期間」など、別の日付
+            ):
+                plain.add(value)
+    # 見出しのある日付が読めないとき(無い日付など)は、ほかの日付で代わりにしない
+    dates = next((values for values in labelled if values), None)
+    if dates is None:
+        dates = list(plain) if len(plain) == 1 else [""]
+    return dates[0], (due or [""])[0]
+
+
+def find_number(lines: list[str]) -> str:
+    header = find_header(lines)
+    for index, pattern in enumerate(_NUMBER_LABELS):
+        # ただの「No.」は、明細より上だけを見る
+        area = lines[: header[0]] if header and index == len(_NUMBER_LABELS) - 1 else lines
+        for line in area:
+            match = pattern.search(line)
+            if match and re.search(r"\d", match["number"]):
+                return match["number"]
     return ""
 
 
@@ -209,8 +273,11 @@ def find_header(lines: list[str]) -> tuple[int, list[str]] | None:
 
 
 def _parse_rate(token: str) -> int | None:
-    match = re.fullmatch(r"(\d{1,2})\s*%", token)
-    return int(match.group(1)) if match else None
+    """税率の列を読む。「8%」「軽減8%」「8%(軽)」などを受け付ける。"""
+    match = re.fullmatch(rf"{_RATE_WORDS}(\d{{1,2}})%?{_RATE_WORDS}", token)
+    if match:
+        return int(match.group(1))
+    return 8 if token in ("※", "*", "軽", "(軽)", "軽減") else None
 
 
 def parse_items(lines: list[str], default_rate: int | None) -> list[Item]:
@@ -236,10 +303,11 @@ def parse_items(lines: list[str], default_rate: int | None) -> list[Item]:
 
         rate = _parse_rate(values["tax_rate"]) if "tax_rate" in values else None
         if rate is None:
-            reduced = any(mark in name for mark in REDUCED_RATE_MARKS)
-            rate = 8 if reduced else default_rate
-        for mark in REDUCED_RATE_MARKS:
-            name = name.replace(mark, "")
+            if _REDUCED_MARK.search(name):
+                rate = 8
+            elif "tax_rate" not in values:
+                rate = default_rate  # 税率の列があるのに読めないときは、決めつけずに空のままにする
+        name = _REDUCED_MARK.sub("", name)
 
         items.append(
             Item(
@@ -249,21 +317,29 @@ def parse_items(lines: list[str], default_rate: int | None) -> list[Item]:
                 unit_price=unit_price,
                 amount=int(amount),
                 tax_rate=rate,
+                columns=[kind for kind in ("quantity", "unit_price") if kind in values],
             )
         )
     return items
 
 
 def _default_rate(lines: list[str]) -> int | None:
-    """書類全体で使われている税率が1つだけなら、それを明細の税率とする。"""
+    """書類全体で使われている税率が1つだけなら、それを明細の税率とする。書かれていなければ決めつけない。"""
     rates = set()
     for line in lines:
         if "消費税" in line or "対象" in line or "税率" in line:
             rates.update(int(r) for r in re.findall(r"(\d{1,2})\s*%", line))
     rates &= {8, 10}
-    if len(rates) == 1:
-        return rates.pop()
-    return 10 if not rates else None
+    return rates.pop() if len(rates) == 1 else None
+
+
+def _rate_from_tax(lines: list[str], invoice: Invoice) -> int | None:
+    """税率がどこにも書かれていない書類で、消費税の額が8%か10%のどちらかだけに合うときは、その税率とする。"""
+    if re.search(r"\d\s*%|税率", " ".join(lines)):
+        return None
+    amounts = sum(item.amount or 0 for item in invoice.items)
+    fits = [rate for rate in (8, 10) if abs(amounts * rate / 100 - invoice.tax) <= 1]
+    return fits[0] if len(fits) == 1 else None
 
 
 def parse_invoice(text: str, file: str = "") -> Invoice:
@@ -279,22 +355,14 @@ def parse_invoice(text: str, file: str = "") -> Invoice:
             match = _REGISTRATION.search(line)
             if match:
                 invoice.registration = match.group(0)
-        if not invoice.number:
-            match = _NUMBER_LABEL.search(line)
-            if match and re.search(r"\d", match.group(1)):
-                invoice.number = match.group(1)
-        if not invoice.due_date and re.search(r"支払期限|支払期日|お支払日", line):
-            invoice.due_date = find_date(line)
 
-    dated = [(line, find_date(line)) for line in lines if not re.search(r"支払|期限|期日", line)]
-    labelled = [date for line, date in dated if date and re.search(r"請求日|発行日|日付|納品日", line)]
-    anywhere = [date for _, date in dated if date]
-    invoice.date = (labelled or anywhere or [""])[0]
+    invoice.number = find_number(lines)
+    invoice.date, invoice.due_date = find_invoice_dates(lines)
 
     invoice.items = parse_items(lines, _default_rate(lines))
 
-    tax_total = 0
-    tax_found = False
+    taxes: list[int] = []
+    taxes_above: list[int] = []  # いちばん下の「合計」より上にある消費税
     for line in lines:
         compact = line.replace(" ", "")
         amount = _trailing_amount(line)
@@ -303,9 +371,15 @@ def parse_invoice(text: str, file: str = "") -> Invoice:
         if compact.startswith("小計"):
             invoice.subtotal = amount
         elif "消費税" in compact and not compact.startswith(("合計", "ご請求")):
-            tax_total += amount
-            tax_found = True
+            taxes.append(amount)
         elif compact.startswith(("合計", "ご請求金額", "御請求金額", "請求金額", "総合計", "税込合計")):
             invoice.total = amount
-    invoice.tax = tax_total if tax_found else None
+            taxes_above = list(taxes)
+    # 合計の下に税率ごとの内訳がもう一度ある書類で、消費税を二重に足さない
+    taxes = taxes_above or taxes
+    invoice.tax = sum(taxes) if taxes else None
+    if invoice.tax and invoice.items and not any(item.tax_rate for item in invoice.items):
+        rate = _rate_from_tax(lines, invoice)
+        for item in invoice.items:
+            item.tax_rate = rate
     return invoice

@@ -19,7 +19,8 @@ def describe_error(error: Exception) -> str:
         return f"接続エラー({error.reason})"
     if isinstance(error, TimeoutError):
         return "タイムアウト"
-    return f"{type(error).__name__}: {error}"
+    # URLの書きまちがいなどでは、エラーの文にURLが入るため、種類だけを出す
+    return f"{type(error).__name__}。通知先のURLが正しいか確かめてください"
 
 
 def is_retryable(error: Exception) -> bool:

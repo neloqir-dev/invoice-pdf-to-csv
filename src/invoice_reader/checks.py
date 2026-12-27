@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from .parser import Invoice
 
 
@@ -41,7 +43,7 @@ def check(invoice: Invoice) -> list[str]:
         issues.append("請求日を読み取れませんでした")
     if not invoice.number:
         issues.append("請求書番号を読み取れませんでした")
-    if not invoice.registration:
+    if not re.fullmatch(r"T\d{13}", invoice.registration):
         issues.append("登録番号(T+13桁)が見つかりません")
     if not invoice.items:
         issues.append("明細を読み取れませんでした")
@@ -49,6 +51,19 @@ def check(invoice: Invoice) -> list[str]:
         issues.append("合計を読み取れませんでした")
 
     for number, item in enumerate(invoice.items, start=1):
+        # 列があるのに値が空なら、読み取れていない(列そのものがない書類では知らせない)
+        missing = [
+            label
+            for label, empty in (
+                ("数量", item.quantity is None and "quantity" in item.columns),
+                ("単価", item.unit_price is None and "unit_price" in item.columns),
+                ("金額", item.amount is None),
+                ("税率", not item.tax_rate),
+            )
+            if empty
+        ]
+        if missing:
+            issues.append(f"明細{number}行目: {'・'.join(missing)}を読み取れませんでした")
         if item.quantity is None or item.unit_price is None or item.amount is None:
             continue
         expected = item.quantity * item.unit_price

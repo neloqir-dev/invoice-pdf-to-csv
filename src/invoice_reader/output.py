@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import dataclasses
 import json
+import re
 from pathlib import Path
 
 from .parser import Invoice
@@ -78,11 +79,18 @@ def invoice_rows(invoices: list[Invoice]) -> list[dict[str, str]]:
     ]
 
 
+def _safe(value: str) -> str:
+    """表計算ソフトで式として動かないよう、記号で始まる文字には ' を付ける。数(-200 など)はそのまま。"""
+    if re.match(r"[=+\-@\t\r\n]", value) and not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", value):
+        return "'" + value
+    return value
+
+
 def _write_csv(path: Path, fields: list[str], rows: list[dict[str, str]]) -> None:
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fields, lineterminator="\n")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({key: _safe(value) for key, value in row.items()} for row in rows)
 
 
 def write_all(out_dir: str | Path, invoices: list[Invoice], mode: str, processed_at: str) -> None:

@@ -1,6 +1,6 @@
 {
   "mode": "sample",
-  "processed_at": "2026-11-30 23:10",
+  "processed_at": "2026-12-28 06:05",
   "invoices": [
     {
       "file": "invoice_a_standard.pdf",
@@ -16,7 +16,11 @@
           "unit": "",
           "unit_price": 120,
           "amount": 24000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "緩衝材ロール 30m",
@@ -24,7 +28,11 @@
           "unit": "",
           "unit_price": 1800,
           "amount": 27000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "OPPテープ 48mm×100m",
@@ -32,7 +40,11 @@
           "unit": "",
           "unit_price": 260,
           "amount": 13000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "宅配ビニール袋 A4",
@@ -40,7 +52,11 @@
           "unit": "",
           "unit_price": 12,
           "amount": 12000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         }
       ],
       "subtotal": 76000,
@@ -140,7 +156,11 @@
           "unit": "袋",
           "unit_price": 2100,
           "amount": 50400,
-          "tax_rate": 8
+          "tax_rate": 8,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "ドリップバッグ 50個入",
@@ -148,7 +168,11 @@
           "unit": "箱",
           "unit_price": 1480,
           "amount": 44400,
-          "tax_rate": 8
+          "tax_rate": 8,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "ギフト用化粧箱",
@@ -156,7 +180,11 @@
           "unit": "個",
           "unit_price": 180,
           "amount": 10800,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "配送料",
@@ -164,7 +192,11 @@
           "unit": "式",
           "unit_price": 1500,
           "amount": 1500,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         }
       ],
       "subtotal": 107100,
@@ -264,7 +296,11 @@
           "unit": "",
           "unit_price": 45000,
           "amount": 45000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "ピッキング作業料",
@@ -272,7 +308,11 @@
           "unit": "",
           "unit_price": 85,
           "amount": 27200,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "出荷梱包作業料",
@@ -280,7 +320,11 @@
           "unit": "",
           "unit_price": 60,
           "amount": 19200,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "資材費",
@@ -288,7 +332,11 @@
           "unit": "",
           "unit_price": 6400,
           "amount": 6400,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         }
       ],
       "subtotal": 97800,
@@ -397,7 +445,11 @@
           "unit": "",
           "unit_price": 120,
           "amount": 24000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "緩衝材ロール 30m",
@@ -405,7 +457,11 @@
           "unit": "",
           "unit_price": 1800,
           "amount": 27000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "OPPテープ 48mm×100m",
@@ -413,7 +469,11 @@
           "unit": "",
           "unit_price": 260,
           "amount": 13000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         },
         {
           "name": "宅配ビニール袋 A4",
@@ -421,7 +481,11 @@
           "unit": "",
           "unit_price": 12,
           "amount": 12000,
-          "tax_rate": 10
+          "tax_rate": 10,
+          "columns": [
+            "quantity",
+            "unit_price"
+          ]
         }
       ],
       "subtotal": 76000,

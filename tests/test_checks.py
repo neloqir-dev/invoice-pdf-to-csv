@@ -83,3 +83,7 @@ def test_duplicates_without_a_number_are_found_by_vendor_date_and_total():
     find_duplicates([first, again, other, no_vendor])
     assert first.issues == [] and other.issues == [] and no_vendor.issues == []
     assert again.issues == ["同じ請求書がすでにあります(a.pdf と、取引先・請求日・合計が同じ)"]
+
+
+def test_registration_number_must_be_t_and_13_digits():
+    assert check(invoice(registration="T123")) == ["登録番号(T+13桁)が見つかりません"]

@@ -124,3 +124,23 @@ test("画面が使う部品が、ページにそろっている", () => {
   const js = fs.readFileSync(path.join(__dirname, "../../docs/app.js"), "utf8");
   for (const m of js.matchAll(/\$\("([a-z-]+)"\)/g)) assert.ok(html.includes(`id="${m[1]}"`), m[1]);
 });
+
+test("登録番号の形がちがえば、検算の印と同じく、判定も要確認になる", () => {
+  const invoice = Object.assign(base(), { registration: "T123" });
+  Logic.recheck([invoice]);
+  assert.deepEqual([invoice.status, invoice.issues], ["要確認", ["登録番号(T+13桁)が見つかりません"]]);
+  assert.equal(Logic.checkLines(invoice).at(-1).ok, false);
+});
+
+test("列があるのに値が空なら知らせる。列そのものがない書類では知らせない", () => {
+  const invoice = base();
+  invoice.items[0].unit_price = null;
+  assert.deepEqual(Logic.check(invoice), []);
+  invoice.items[0].columns = ["quantity", "unit_price"];
+  invoice.items[1].tax_rate = null;
+  assert.deepEqual(Logic.check(invoice), ["明細1行目: 単価を読み取れませんでした", "明細2行目: 税率を読み取れませんでした"]);
+});
+
+test("タブや改行で始まる文字も、CSVで無害にする", () => {
+  assert.equal(Logic.toCsv(["a"], [["\t=1"], ["-200"]]), "﻿a\n'\t=1\n-200\n");
+});

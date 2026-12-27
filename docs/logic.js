@@ -12,6 +12,7 @@
 
   function isNumber(value) { return typeof value === "number" && isFinite(value); }
   function yen(value) { return Math.trunc(value).toLocaleString("ja-JP") + "円"; }
+  function isRegistration(value) { return /^T\d{13}$/.test(value || ""); }
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
   function itemsSum(invoice) {
@@ -47,11 +48,18 @@
     if (!invoice.vendor) issues.push("取引先名を読み取れませんでした");
     if (!invoice.date) issues.push("請求日を読み取れませんでした");
     if (!invoice.number) issues.push("請求書番号を読み取れませんでした");
-    if (!invoice.registration) issues.push("登録番号(T+13桁)が見つかりません");
+    if (!isRegistration(invoice.registration)) issues.push("登録番号(T+13桁)が見つかりません");
     if (!invoice.items.length) issues.push("明細を読み取れませんでした");
     if (!isNumber(invoice.total)) issues.push("合計を読み取れませんでした");
 
     invoice.items.forEach(function (item, index) {
+      // 列があるのに値が空なら、読み取れていない(列そのものがない書類では知らせない)
+      var columns = item.columns || [], missing = [];
+      if (!isNumber(item.quantity) && columns.indexOf("quantity") !== -1) missing.push("数量");
+      if (!isNumber(item.unit_price) && columns.indexOf("unit_price") !== -1) missing.push("単価");
+      if (!isNumber(item.amount)) missing.push("金額");
+      if (!item.tax_rate) missing.push("税率");
+      if (missing.length) issues.push("明細" + (index + 1) + "行目: " + missing.join("・") + "を読み取れませんでした");
       if (itemMatches(item) === false) {
         issues.push("明細" + (index + 1) + "行目: 数量×単価(" + yen(item.quantity * item.unit_price) +
           ")と金額(" + yen(item.amount) + ")が合いません");
@@ -146,7 +154,7 @@
       });
     }
     lines.push({
-      ok: /^T\d{13}$/.test(invoice.registration || ""),
+      ok: isRegistration(invoice.registration),
       text: "登録番号(T+13桁)",
       detail: invoice.registration || "見つかりません"
     });
@@ -204,7 +212,7 @@
     var cell = function (value) {
       var s = text(value);
       // 表計算ソフトで式として動かないよう、記号で始まる文字には ' を付ける
-      if (/^[=+\-@]/.test(s) && isNaN(Number(s))) s = "'" + s;
+      if (/^[=+\-@\t\r\n]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s)) s = "'" + s;
       return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
     };
     return "﻿" + [header].concat(rows).map(function (row) { return row.map(cell).join(","); }).join("\n") + "\n";

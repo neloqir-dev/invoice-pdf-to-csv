@@ -4,6 +4,8 @@ from invoice_reader.checks import check
 from invoice_reader.parser import (
     find_date,
     find_header,
+    find_invoice_dates,
+    find_number,
     find_vendor,
     normalize,
     parse_invoice,
@@ -22,6 +24,9 @@ from invoice_reader.parser import (
         ("令和元年5月1日", "2019-05-01"),
         ("日付なし", ""),
         ("2026年13月40日", ""),
+        ("2026年2月31日", ""),
+        ("2028/2/29", "2028-02-29"),
+        ("TEL 0120-12-12", ""),
     ],
 )
 def test_find_date(text, expected):
@@ -30,7 +35,7 @@ def test_find_date(text, expected):
 
 @pytest.mark.parametrize(
     "token, expected",
-    [("1,000", 1000), ("12", 12), ("2.5", 2.5), ("¥83,600", 83600), ("袋", None), ("8%", None), ("", None)],
+    [("1,000", 1000), ("12", 12), ("2.5", 2.5), ("¥83,600", 83600), ("袋", None), ("8%", None), ("", None), ("@100", 100)],
 )
 def test_to_number(token, expected):
     assert to_number(token) == expected
@@ -172,3 +177,93 @@ def test_payment_due_date_is_not_mistaken_for_invoice_date():
 def test_empty_text_gives_an_empty_invoice():
     invoice = parse_invoice("", "x.pdf")
     assert (invoice.vendor, invoice.items, invoice.total) == ("", [], None)
+
+
+ITEM_LINES = "株式会社見本ストア 御中\n株式会社サンプル商事\n登録番号 T9999999999991\n請求書番号 A-1\n請求日 2026/11/05\n"
+
+
+@pytest.mark.parametrize(
+    "name, expected, rate",
+    [
+        ("ボルト M6*20", "ボルト M6*20", 10),  # 品名の一部
+        ("*お茶", "お茶", 8),
+        ("お茶*", "お茶", 8),
+        ("お茶 ※", "お茶", 8),
+        ("お茶(軽)", "お茶", 8),
+    ],
+)
+def test_asterisk_inside_a_name_is_kept(name, expected, rate):
+    items = parse_items(["品名 数量 単価 金額", f"{name} 1 100 100"], default_rate=10)
+    assert [(i.name, i.tax_rate) for i in items] == [(expected, rate)]
+
+
+@pytest.mark.parametrize(
+    "token, rate", [("8%", 8), ("軽減8%", 8), ("8%(軽)", 8), ("※8%", 8), ("10", 10), ("※", 8), ("非課税", None), ("-", None)]
+)
+def test_tax_rate_column_accepts_common_wordings_and_never_guesses(token, rate):
+    items = parse_items(["品名 数量 単価 金額 税率", f"お茶 1 100 100 {token}"], default_rate=10)
+    assert items[0].tax_rate == rate
+
+
+def test_unread_unit_price_and_tax_rate_are_flagged():
+    invoice = parse_invoice(ITEM_LINES + "品名 数量 単価 金額 税率\nお茶 1 時価 100 非課税\n小計 100\n合計 100")
+    assert check(invoice) == ["明細1行目: 単価・税率を読み取れませんでした"]
+
+
+def test_missing_column_is_not_reported_as_unread():
+    invoice = parse_invoice(ITEM_LINES + "品名 金額 税率\nお茶 100 8%\n小計 100\n消費税 8\n合計 108")
+    assert check(invoice) == []
+
+
+def test_tax_rate_is_not_assumed_when_nothing_tells_it():
+    body = ITEM_LINES + "品名 数量 単価 金額\nお茶 1 1,000 1,000\n"
+    assert check(parse_invoice(body + "合計 1,000")) == ["明細1行目: 税率を読み取れませんでした"]
+    # 消費税の額が8%か10%のどちらかだけに合えば、その税率と分かる
+    assert parse_invoice(body + "小計 1,000\n消費税 80\n合計 1,080").items[0].tax_rate == 8
+    assert parse_invoice(body + "小計 1,000\n消費税 100\n合計 1,100").items[0].tax_rate == 10
+    assert parse_invoice(body + "小計 1,000\n消費税 90\n合計 1,090").items[0].tax_rate is None
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        (["お客様No. 5567", "請求書番号: INV-001"], "INV-001"),
+        (["口座No. 1234567", "請求書番号: INV-001"], "INV-001"),
+        (["伝票番号 D-9", "請求番号 S-1"], "S-1"),
+        (["お客様 No. 5567"], ""),
+        (["注文No.77"], ""),
+        (["御 請 求 書 No. 20261110-03"], "20261110-03"),
+        (["No. 123"], "123"),
+        (["株式会社見本ストア 御中 No. 123"], "123"),
+        (["Note12"], ""),
+        (["品名 数量 金額", "No. 5 1 100"], ""),
+    ],
+)
+def test_other_numbers_are_not_taken_as_the_invoice_number(lines, expected):
+    assert find_number(lines) == expected
+
+
+@pytest.mark.parametrize(
+    "lines, expected",
+    [
+        (["請求日: 2026年11月5日 お支払期限: 2026年12月31日"], ("2026-11-05", "2026-12-31")),
+        (["お支払期限 2026/12/31 発行日 2026/11/05"], ("2026-11-05", "2026-12-31")),
+        (["請求日: 2026年11月5日 お支払期限: 2026年12月31日", "締め日 2026年10月31日"], ("2026-11-05", "2026-12-31")),
+        (["締め日 2026年10月31日"], ("", "")),
+        (["対象期間 2026/10/01 ~ 2026/10/31"], ("", "")),
+        (["納品日 2026/10/20", "請求日 2026/11/05"], ("2026-11-05", "")),
+        (["請求日 2026年2月31日", "2026年3月1日"], ("", "")),  # 無い日付を、ほかの日付で代わりにしない
+        (["請求日 お支払期限 2026/11/05 2026/12/31"], ("", "")),  # 見出しと日付の組が分からない
+        (["2026年11月5日"], ("2026-11-05", "")),
+        (["2026年11月5日", "2026年11月9日"], ("", "")),
+    ],
+)
+def test_dates_are_matched_with_the_label_on_their_left(lines, expected):
+    assert find_invoice_dates(lines) == expected
+
+
+def test_tax_breakdown_below_the_total_is_not_added_twice():
+    head = "小計 1,000\n消費税(10%) 100\n合計 1,100"
+    assert parse_invoice(head + "\n10%対象 1,000 消費税 100").tax == 100
+    # 合計が上にだけある書類では、下の消費税を読む
+    assert parse_invoice("ご請求金額 1,100\n小計 1,000\n消費税 100").tax == 100
