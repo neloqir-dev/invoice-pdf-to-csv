@@ -11,7 +11,14 @@ import unicodedata
 from dataclasses import dataclass, field
 
 COMPANY_WORDS = ("株式会社", "有限会社", "合同会社", "合資会社", "合名会社")
-HONORIFICS = ("御中", "様", "殿")
+# 宛先(請求書を受け取る側)に付く言葉。「お客様」のような、宛先ではない言い方は除く
+_HONORIFIC = re.compile(r"御中|(?<!客)(?<!皆)(?<!神)(?:様|殿|宛|宛て|各位)[)」]*$")
+# 会社名のとなりにあっても、会社名の続きではない言葉
+_NOT_NAME = re.compile(
+    r"[\d:〒@/]|^(?:TEL|FAX|電話|住所|担当|代表|登録番号|請求|御請求|ご請求|発行|納品|印|\(印\))"
+    r"|(?:支店|本店|本社|支社|営業所|事業所|事業部|センター|部|課)$",
+    re.IGNORECASE,
+)
 
 NAME_HEADERS = ("品名", "品目", "内容", "摘要", "商品名", "項目")
 QUANTITY_HEADERS = ("数量", "個数")
@@ -103,20 +110,77 @@ def _trailing_amount(line: str) -> int | None:
     return int(value) if value is not None else None
 
 
+def _has_company(token: str) -> bool:
+    return any(word in token for word in COMPANY_WORDS)
+
+
+def _company_names(tokens: list[str]) -> list[str]:
+    """並んだ言葉から会社名を取り出す。どこまでが会社名か決められないものは、空の文字にして返す。"""
+    names = []
+    for index, token in enumerate(tokens):
+        if not _has_company(token):
+            continue
+        before = tokens[index - 1] if index else ""
+        after = tokens[index + 1] if index + 1 < len(tokens) else ""
+        # となりの言葉が、会社名の続きに見えるか
+        joins_before = bool(before) and not _has_company(before) and not _NOT_NAME.search(before)
+        joins_after = bool(after) and not _has_company(after) and not _NOT_NAME.search(after)
+        if token in COMPANY_WORDS:
+            # 「株式会社 ○○」「○○ 株式会社」のように間が空いた書き方。2語だけの行なら、つなげて読む
+            if len(tokens) == 2 and joins_after:
+                names.append(token + after)
+            elif len(tokens) == 2 and joins_before:
+                names.append(before + token)
+            else:
+                names.append("")
+        elif (token.endswith(COMPANY_WORDS) and joins_before) or (not token.endswith(COMPANY_WORDS) and joins_after):
+            names.append("")  # 「株式会社ABC Japan」など。途中で切れた名前を返さない
+        else:
+            names.append(token)
+    return names
+
+
 def find_vendor(lines: list[str]) -> str:
-    """請求元の会社名を探す。「御中」「様」が付く会社は宛先なので除く。"""
-    for line in lines:
+    """請求元の会社名を探す。「御中」「様」などが付く会社は宛先なので除く。
+
+    宛先と請求元を見分けられないときや、会社名の切れ目が分からないときは、
+    まちがった名前を返さず、空にする(検算で「要確認」になる)。
+    """
+    addressees: set[str] = set()
+    addressed = False  # 「御中」「様」などの付いた宛先があったか
+    found: list[tuple[int, str]] = []  # (行番号, 会社名)
+    for number, line in enumerate(lines):
         if "振込" in line or "口座" in line:
             continue
-        tokens = line.split(" ")
-        for index, token in enumerate(tokens):
-            if not any(word in token for word in COMPANY_WORDS):
-                continue
-            following = tokens[index + 1] if index + 1 < len(tokens) else ""
-            if following in HONORIFICS or token.endswith(HONORIFICS):
-                continue
-            return token
-    return ""
+        rest = line.split(" ")
+        while True:
+            end = next((i for i, token in enumerate(rest) if _HONORIFIC.search(token)), None)
+            if end is None:
+                break
+            addressed = True
+            # 「株式会社○○ 経理部 山田 様」は、会社名から「様」までが宛先
+            start = next((i for i in range(end, -1, -1) if _has_company(rest[i])), None)
+            if start is not None:
+                found += [(number, name) for name in _company_names(rest[:start])]
+                addressees.update(_company_names(rest[start:end]) or [""])
+            elif not addressees:
+                # 「株式会社○○」の次の行に「経理部 御中」とある書き方。すぐ上の会社が宛先
+                above = [item for item in found if number - item[0] <= 3]
+                if len(above) > 1:
+                    return ""
+                if above:
+                    found.remove(above[0])
+                    addressees.add(above[0][1])
+            rest = rest[end + 1 :]
+        found += [(number, name) for name in _company_names(rest)]
+
+    if not addressed:
+        return ""  # 読めた会社が、請求元か宛先か分からない
+
+    header = find_header(lines)
+    upper = [item for item in found if header is None or item[0] < header[0]]
+    names = {name for _, name in upper or found if not name or name not in addressees}
+    return names.pop() if len(names) == 1 else ""
 
 
 def _column_kind(header: str) -> str | None:

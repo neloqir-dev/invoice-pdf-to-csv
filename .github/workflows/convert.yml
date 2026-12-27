@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - "inbox/**.pdf"
+      - "inbox/**.PDF"
   workflow_dispatch:
 
 permissions:
@@ -26,7 +27,7 @@ jobs:
       - name: 変換するPDFがあるか確認する
         id: ready
         run: |
-          if ls inbox/*.pdf inbox/*.PDF >/dev/null 2>&1; then
+          if [ -n "$(find inbox -maxdepth 1 -type f -iname '*.pdf')" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::notice::inbox フォルダにPDFがないため、変換を行いません"
