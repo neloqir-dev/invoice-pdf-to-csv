@@ -18,7 +18,7 @@ PDFをフォルダに入れるだけで、品名・数量・金額などを読�
 | --- | --- |
 | ![パソコンでの確認画面](docs/images/screenshot-desktop.png) | ![スマートフォンでの確認画面](docs/images/screenshot-mobile.png) |
 
-元の請求書と、読み取った内容です。「合計」に触れているので、元の請求書の合計に枠が出ています。
+元の請求書と、読み取った内容です。元の請求書の、読み取った場所に枠が出ています。
 
 ![元の請求書と読み取った内容](docs/images/screenshot-detail.png)
 

@@ -190,7 +190,7 @@ h3 { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 0.5rem; }
 @keyframes mark-in { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
 .paper.is-focusing .mark { opacity: 0.25; }
 .paper.is-focusing .mark.is-on { opacity: 1; border-width: 2.5px; border-color: var(--hanko); background: rgba(255, 242, 122, 0.45); }
-.original figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
+.original figcaption { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin-top: 0.5rem; font-size: 0.8125rem; color: var(--muted); }
 .original a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--seal-blue); }
 
 .read h3:first-child { margin-top: 0; }
